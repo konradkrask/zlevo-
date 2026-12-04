@@ -82,6 +82,7 @@ export default function App() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [appError, setAppError] = useState('');
 
   // Widok szczegółów zlecenia
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export default function App() {
   const [expDesc, setExpDesc] = useState('');
   const [expAmount, setExpAmount] = useState('');
   const [expCategory, setExpCategory] = useState('Materiały');
+  const [expenseError, setExpenseError] = useState('');
 
   // Kalkulator wyceny
   const [qTitle, setQTitle] = useState('');
@@ -108,6 +110,8 @@ export default function App() {
     d.setDate(d.getDate() + 14);
     return d.toISOString().split('T')[0];
   });
+  const [quoteError, setQuoteError] = useState('');
+  const [savingQuote, setSavingQuote] = useState(false);
 
   // Modal przypomnienia o płatności
   const [reminderJob, setReminderJob] = useState<Job | null>(null);
@@ -115,12 +119,23 @@ export default function App() {
 
   // 1. Sprawdzenie sesji logowania
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setAuthLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session }, error }) => {
+        if (error) {
+          setAuthError(error.message);
+        }
+        setSession(session);
+        setAuthLoading(false);
+      })
+      .catch((err) => {
+        setAuthError(err?.message || 'Błąd połączenia z uwierzytelnianiem.');
+        setAuthLoading(false);
+      });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
     });
 
@@ -137,17 +152,29 @@ export default function App() {
   const fetchAllData = async () => {
     if (!session?.user) return;
     setLoadingData(true);
+    setAppError('');
+
     const { data: jobsData, error: jobsErr } = await supabase
       .from('jobs')
       .select('*')
       .order('created_at', { ascending: false });
 
-    const { data: expData } = await supabase
+    const { data: expData, error: expErr } = await supabase
       .from('expenses')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (!jobsErr && jobsData) {
+    if (jobsErr) {
+      setAppError(`Błąd odczytu zleceń: ${jobsErr.message}`);
+      setLoadingData(false);
+      return;
+    }
+
+    if (expErr) {
+      setAppError(`Błąd odczytu wydatków: ${expErr.message}`);
+    }
+
+    if (jobsData) {
       if (jobsData.length === 0) {
         await seedDemoData(session.user.id);
       } else {
@@ -222,7 +249,12 @@ export default function App() {
       },
     ];
 
-    const { data: insertedJobs } = await supabase.from('jobs').insert(demoJobs).select();
+    const { data: insertedJobs, error: insErr } = await supabase.from('jobs').insert(demoJobs).select();
+    if (insErr) {
+      setAppError(`Nie udało się dodać przykładowych zleceń: ${insErr.message}`);
+      return;
+    }
+
     if (insertedJobs && insertedJobs.length >= 2) {
       const demoExpenses = [
         {
@@ -281,10 +313,21 @@ export default function App() {
     return { baseCost, priceNet, priceGross, estimatedProfit };
   }, [qHours, qRate, qMaterials, qExtra, qTravel, qMargin, qVat]);
 
-  // Zapis nowej wyceny jako zlecenia w Supabase
-  const handleCreateJobFromQuote = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session?.user || !qTitle.trim() || !qClient.trim()) return;
+  // Zapis nowej wyceny jako zlecenia w Supabase (wywoływany bezpośrednio przez onClick)
+  const handleCreateJobFromQuote = async () => {
+    setQuoteError('');
+
+    if (!session?.user) {
+      setQuoteError('Brak aktywnej sesji użytkownika. Zaloguj się ponownie w zakładce Więcej.');
+      return;
+    }
+
+    if (!qTitle.trim() || !qClient.trim()) {
+      setQuoteError('Wpisz nazwę zlecenia oraz nazwę klienta przed zapisaniem.');
+      return;
+    }
+
+    setSavingQuote(true);
 
     const newJob = {
       user_id: session.user.id,
@@ -300,23 +343,45 @@ export default function App() {
       price_gross: quoteCalc.priceGross,
       payment_status: 'unpaid',
       deposit_paid: 0,
-      due_date: qDueDate,
+      due_date: qDueDate || new Date().toISOString().split('T')[0],
       job_status: 'in_progress',
     };
 
-    const { data, error } = await supabase.from('jobs').insert([newJob]).select();
-    if (!error && data) {
-      setJobs([data[0], ...jobs]);
-      setQTitle('');
-      setQClient('');
-      setActiveTab('jobs');
+    try {
+      const { data, error } = await supabase.from('jobs').insert([newJob]).select();
+      if (error) {
+        setQuoteError(`Błąd zapisu w Supabase: ${error.message}`);
+        setSavingQuote(false);
+        return;
+      }
+
+      if (data && data[0]) {
+        setJobs([data[0], ...jobs]);
+        setQTitle('');
+        setQClient('');
+        setQuoteError('');
+        setActiveTab('jobs');
+      } else {
+        setQuoteError('Zlecenie mogło nie zostać zwrócone przez bazę. Sprawdź tabelę jobs w Supabase.');
+      }
+    } catch (err: any) {
+      setQuoteError(`Nieoczekiwany błąd zapisu: ${err?.message || 'spróbuj ponownie'}`);
+    } finally {
+      setSavingQuote(false);
     }
   };
 
   // Dodanie wydatku do zlecenia
-  const handleAddExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session?.user || !selectedJobId || !expDesc.trim() || !expAmount) return;
+  const handleAddExpense = async () => {
+    setExpenseError('');
+    if (!session?.user || !selectedJobId) {
+      setExpenseError('Brak wybranego zlecenia lub sesji użytkownika.');
+      return;
+    }
+    if (!expDesc.trim() || !expAmount) {
+      setExpenseError('Podaj nazwę wydatku i kwotę.');
+      return;
+    }
 
     const newExp = {
       job_id: selectedJobId,
@@ -327,7 +392,12 @@ export default function App() {
     };
 
     const { data, error } = await supabase.from('expenses').insert([newExp]).select();
-    if (!error && data) {
+    if (error) {
+      setExpenseError(`Błąd zapisu wydatku: ${error.message}`);
+      return;
+    }
+
+    if (data && data[0]) {
       setExpenses([data[0], ...expenses]);
       setExpDesc('');
       setExpAmount('');
@@ -338,19 +408,21 @@ export default function App() {
   // Usunięcie wydatku
   const handleDeleteExpense = async (expenseId: string) => {
     const { error } = await supabase.from('expenses').delete().eq('id', expenseId);
-    if (!error) {
-      setExpenses(expenses.filter((ex) => ex.id !== expenseId));
+    if (error) {
+      setAppError(`Błąd usuwania wydatku: ${error.message}`);
+      return;
     }
+    setExpenses(expenses.filter((ex) => ex.id !== expenseId));
   };
 
   // Zmiana statusu płatności lub realizacji
   const handleUpdateJob = async (jobId: string, patch: Partial<Job>) => {
-    const { data, error } = await supabase
-      .from('jobs')
-      .update(patch)
-      .eq('id', jobId)
-      .select();
-    if (!error && data) {
+    const { data, error } = await supabase.from('jobs').update(patch).eq('id', jobId).select();
+    if (error) {
+      setAppError(`Błąd aktualizacji zlecenia: ${error.message}`);
+      return;
+    }
+    if (data && data[0]) {
       setJobs(jobs.map((j) => (j.id === jobId ? data[0] : j)));
     }
   };
@@ -481,7 +553,7 @@ export default function App() {
     const netProfit = Number(selectedJob.price_net) - totalExpenses;
 
     return (
-      <div className="min-h-screen bg-slate-100 pb-24">
+      <div className="min-h-screen bg-slate-100 pb-36">
         <header className="bg-[#0f172a] text-white px-4 py-4 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950">
@@ -490,6 +562,7 @@ export default function App() {
             <span className="font-bold tracking-wide">ZLEVO</span>
           </div>
           <button
+            type="button"
             onClick={() => setSelectedJobId(null)}
             className="px-3.5 py-1.5 rounded-full bg-slate-800 text-xs font-semibold text-slate-200"
           >
@@ -535,7 +608,11 @@ export default function App() {
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-bold text-slate-800 text-sm">Wydatki ({jobExpenses.length})</h3>
               <button
-                onClick={() => setShowExpenseModal(true)}
+                type="button"
+                onClick={() => {
+                  setExpenseError('');
+                  setShowExpenseModal(true);
+                }}
                 className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs border border-emerald-200"
               >
                 + Dodaj wydatek
@@ -555,6 +632,7 @@ export default function App() {
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold text-slate-900">{formatPLN(exp.amount)}</span>
                       <button
+                        type="button"
                         onClick={() => handleDeleteExpense(exp.id)}
                         className="text-xs font-semibold text-rose-500 hover:text-rose-700"
                       >
@@ -577,6 +655,7 @@ export default function App() {
               ].map((st) => (
                 <button
                   key={st.key}
+                  type="button"
                   onClick={() =>
                     handleUpdateJob(selectedJob.id, {
                       payment_status: st.key as PaymentStatus,
@@ -599,6 +678,7 @@ export default function App() {
             <h3 className="font-bold text-slate-800 text-sm mb-3">Etap prac</h3>
             <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => handleUpdateJob(selectedJob.id, { job_status: 'in_progress' })}
                 className={`py-2.5 rounded-xl text-xs font-bold border ${
                   selectedJob.job_status === 'in_progress'
@@ -609,6 +689,7 @@ export default function App() {
                 W trakcie
               </button>
               <button
+                type="button"
                 onClick={() => handleUpdateJob(selectedJob.id, { job_status: 'completed' })}
                 className={`py-2.5 rounded-xl text-xs font-bold border ${
                   selectedJob.job_status === 'completed'
@@ -627,16 +708,19 @@ export default function App() {
             <div className="bg-white w-full max-w-md rounded-2xl p-5 space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-slate-900">Nowy wydatek</h3>
-                <button onClick={() => setShowExpenseModal(false)} className="text-slate-400 font-bold">
+                <button
+                  type="button"
+                  onClick={() => setShowExpenseModal(false)}
+                  className="text-slate-400 font-bold"
+                >
                   ✕
                 </button>
               </div>
-              <form onSubmit={handleAddExpense} className="space-y-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Nazwa / opis</label>
                   <input
                     type="text"
-                    required
                     value={expDesc}
                     onChange={(e) => setExpDesc(e.target.value)}
                     placeholder="np. Materiały budowlane"
@@ -648,7 +732,6 @@ export default function App() {
                     <label className="block text-xs font-semibold text-slate-600 mb-1">Kwota (zł)</label>
                     <input
                       type="number"
-                      required
                       min="1"
                       step="0.01"
                       value={expAmount}
@@ -671,13 +754,21 @@ export default function App() {
                     </select>
                   </div>
                 </div>
+
+                {expenseError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                    {expenseError}
+                  </div>
+                )}
+
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={handleAddExpense}
                   className="w-full py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm"
                 >
                   Zapisz wydatek w bazie
                 </button>
-              </form>
+              </div>
             </div>
           </div>
         )}
@@ -692,14 +783,17 @@ export default function App() {
     if (jobFilter === 'in_progress') return job.job_status === 'in_progress';
     if (jobFilter === 'completed') return job.job_status === 'completed';
     if (jobFilter === 'overdue')
-      return job.payment_status !== 'paid' && (job.payment_status === 'overdue' || getOverdueDays(job.due_date) > 0);
+      return (
+        job.payment_status !== 'paid' &&
+        (job.payment_status === 'overdue' || getOverdueDays(job.due_date) > 0)
+      );
     return true;
   });
 
   const unpaidJobs = jobs.filter((j) => j.payment_status !== 'paid');
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-24">
+    <div className="min-h-screen bg-slate-100 pb-36">
       <header className="bg-[#0f172a] text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-sm">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-bold text-slate-950">
@@ -715,6 +809,12 @@ export default function App() {
       <main className="p-4 max-w-lg mx-auto space-y-4">
         {loadingData && (
           <div className="text-center text-xs text-slate-500 py-2">Synchronizacja z Supabase...</div>
+        )}
+
+        {appError && (
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            {appError}
+          </div>
         )}
 
         {activeTab === 'dashboard' && (
@@ -736,12 +836,17 @@ export default function App() {
 
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                onClick={() => setActiveTab('quote')}
+                type="button"
+                onClick={() => {
+                  setQuoteError('');
+                  setActiveTab('quote');
+                }}
                 className="py-3 rounded-xl bg-[#0f172a] text-white font-bold text-xs shadow-sm"
               >
                 + Nowa wycena
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('jobs')}
                 className="py-3 rounded-xl bg-white text-slate-800 font-bold text-xs border border-slate-200 shadow-sm"
               >
@@ -808,6 +913,7 @@ export default function App() {
               ].map((f) => (
                 <button
                   key={f.id}
+                  type="button"
                   onClick={() => setJobFilter(f.id as any)}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition ${
                     jobFilter === f.id
@@ -847,16 +953,18 @@ export default function App() {
         )}
 
         {activeTab === 'quote' && (
-          <form onSubmit={handleCreateJobFromQuote} className="space-y-4">
+          <div className="space-y-4">
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
               <h2 className="font-bold text-slate-900 text-base">Kalkulator wyceny</h2>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Nazwa zlecenia</label>
                 <input
                   type="text"
-                  required
                   value={qTitle}
-                  onChange={(e) => setQTitle(e.target.value)}
+                  onChange={(e) => {
+                    setQTitle(e.target.value);
+                    if (quoteError) setQuoteError('');
+                  }}
                   placeholder="np. Montaż klimatyzacji — biuro"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
@@ -865,9 +973,11 @@ export default function App() {
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Klient</label>
                 <input
                   type="text"
-                  required
                   value={qClient}
-                  onChange={(e) => setQClient(e.target.value)}
+                  onChange={(e) => {
+                    setQClient(e.target.value);
+                    if (quoteError) setQuoteError('');
+                  }}
                   placeholder="np. Jan Kowalski / Firma ABC"
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                 />
@@ -971,14 +1081,23 @@ export default function App() {
                 <span>Cena brutto (z VAT {qVat}%):</span>
                 <span className="font-semibold">{formatPLN(quoteCalc.priceGross)}</span>
               </div>
+
+              {quoteError && (
+                <div className="p-3 mt-2 rounded-xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs font-medium">
+                  {quoteError}
+                </div>
+              )}
+
               <button
-                type="submit"
-                className="w-full mt-3 py-3 rounded-xl bg-emerald-500 text-slate-950 font-bold text-sm"
+                type="button"
+                disabled={savingQuote}
+                onClick={handleCreateJobFromQuote}
+                className="w-full mt-3 py-3.5 rounded-xl bg-emerald-500 active:bg-emerald-600 disabled:opacity-60 text-slate-950 font-bold text-sm"
               >
-                Zapisz jako nowe zlecenie
+                {savingQuote ? 'Zapisywanie w bazie...' : 'Zapisz jako nowe zlecenie'}
               </button>
             </div>
-          </form>
+          </div>
         )}
 
         {activeTab === 'payments' && (
@@ -1015,6 +1134,7 @@ export default function App() {
                   </div>
 
                   <button
+                    type="button"
                     onClick={() => setReminderJob(job)}
                     className="w-full py-2.5 rounded-xl bg-[#0f172a] text-white font-bold text-xs"
                   >
@@ -1033,6 +1153,7 @@ export default function App() {
               <p className="text-xs text-slate-500 mt-0.5">Zalogowano jako: {session.user.email}</p>
             </div>
             <button
+              type="button"
               onClick={() => supabase.auth.signOut()}
               className="w-full py-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold text-sm"
             >
@@ -1047,7 +1168,11 @@ export default function App() {
           <div className="bg-white w-full max-w-md rounded-2xl p-5 space-y-4">
             <div className="flex justify-between items-center">
               <h3 className="font-bold text-slate-900">Wiadomość do klienta</h3>
-              <button onClick={() => setReminderJob(null)} className="text-slate-400 font-bold">
+              <button
+                type="button"
+                onClick={() => setReminderJob(null)}
+                className="text-slate-400 font-bold"
+              >
                 ✕
               </button>
             </div>
@@ -1069,6 +1194,7 @@ export default function App() {
                     {msg}
                   </div>
                   <button
+                    type="button"
                     onClick={() => {
                       navigator.clipboard.writeText(msg);
                       setCopiedToast(true);
@@ -1098,6 +1224,7 @@ export default function App() {
         ].map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id as any)}
             className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-[11px] font-bold transition ${
               activeTab === tab.id ? 'text-emerald-600' : 'text-slate-400'
