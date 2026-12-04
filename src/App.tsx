@@ -10,10 +10,223 @@ const SUPABASE_ANON_KEY = 'sb_publishable_qXeESnFAJ6swyYsZ-pq3Bg_7J_A4weC';
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ==========================================
+// BAZA STAWEK RYNKOWYCH 2026 (PL)
+// ==========================================
+type WorkUnit = 'm²' | 'mb' | 'szt.' | 'godz.';
+
+interface MarketRateItem {
+  id: string;
+  keywords: string[];
+  name: string;
+  unit: WorkUnit;
+  laborMin: number;
+  laborMax: number;
+  laborRec: number;
+  withMatMin: number;
+  withMatMax: number;
+  withMatRec: number;
+  note: string;
+}
+
+const MARKET_RATES_2026: MarketRateItem[] = [
+  {
+    id: 'gk-sciana',
+    keywords: ['karton', 'gips', 'gk', 'g-k', 'scianka', 'ścianka', 'zabudowa', 'regips'],
+    name: 'Zabudowa z płyt G-K (ścianka działowa / stelaż)',
+    unit: 'm²',
+    laborMin: 65,
+    laborMax: 105,
+    laborRec: 85,
+    withMatMin: 120,
+    withMatMax: 185,
+    withMatRec: 150,
+    note: 'Bez szpachlowania na gotowo. Przy skosach poddasza dolicz +20%.',
+  },
+  {
+    id: 'gk-sufit',
+    keywords: ['sufit', 'podwieszany', 'karton', 'gips', 'gk', 'g-k'],
+    name: 'Sufit podwieszany G-K na stelażu krzyżowym',
+    unit: 'm²',
+    laborMin: 80,
+    laborMax: 130,
+    laborRec: 105,
+    withMatMin: 145,
+    withMatMax: 220,
+    withMatRec: 180,
+    note: 'Cena bazowa za sufit jednopoziomowy; zabudowy LED liczone dodatkowo w mb.',
+  },
+  {
+    id: 'gladz',
+    keywords: ['gladz', 'gładź', 'szpachlowanie', 'szlifowanie', 'sciany', 'ściany'],
+    name: 'Gładź gipsowa (2x szpachlowanie + szlifowanie bezpyłowe)',
+    unit: 'm²',
+    laborMin: 38,
+    laborMax: 65,
+    laborRec: 50,
+    withMatMin: 50,
+    withMatMax: 85,
+    withMatRec: 65,
+    note: 'Standard Q3 pod malowanie. Gruntowanie dolicz osobno lub +6 zł/m².',
+  },
+  {
+    id: 'malowanie',
+    keywords: ['malowanie', 'farba', 'gruntowanie', 'scian', 'ścian', 'sufitow'],
+    name: 'Gruntowanie + dwukrotne malowanie ścian/sufitów',
+    unit: 'm²',
+    laborMin: 18,
+    laborMax: 32,
+    laborRec: 24,
+    withMatMin: 28,
+    withMatMax: 48,
+    withMatRec: 36,
+    note: 'Przy ciemnych kolorach lub trudnym kryciu dodaj +15% na trzecią warstwę.',
+  },
+  {
+    id: 'plytki',
+    keywords: ['plytki', 'płytki', 'glazura', 'gres', 'terakota', 'lazienka', 'łazienka'],
+    name: 'Układanie płytek / gresu (standard 60x60)',
+    unit: 'm²',
+    laborMin: 110,
+    laborMax: 180,
+    laborRec: 140,
+    withMatMin: 150,
+    withMatMax: 240,
+    withMatRec: 190,
+    note: 'Wielki format (120x60+) to zwykle 170–240 zł/m². Szlifowanie 45° osobno w mb.',
+  },
+  {
+    id: 'szlif45',
+    keywords: ['45', 'fazowanie', 'naroznik', 'narożnik', 'plytki', 'płytki', 'gerung'],
+    name: 'Szlifowanie krawędzi płytek pod kątem 45° (gerung)',
+    unit: 'mb',
+    laborMin: 55,
+    laborMax: 95,
+    laborRec: 75,
+    withMatMin: 60,
+    withMatMax: 100,
+    withMatRec: 80,
+    note: 'Liczone za każdy metr bieżący obrabianej krawędzi.',
+  },
+  {
+    id: 'panele',
+    keywords: ['panele', 'podloga', 'podłoga', 'winylowe', 'laminowane', 'deska'],
+    name: 'Układanie paneli podłogowych / winylowych + podkład',
+    unit: 'm²',
+    laborMin: 32,
+    laborMax: 55,
+    laborRec: 42,
+    withMatMin: 45,
+    withMatMax: 75,
+    withMatRec: 58,
+    note: 'Jodełka lub klejenie winylu: 65–95 zł/m².',
+  },
+  {
+    id: 'listwy',
+    keywords: ['listwy', 'przypodlogowe', 'przypodłogowe', 'cokol', 'mdf'],
+    name: 'Montaż listew przypodłogowych (MDF / poliuretan)',
+    unit: 'mb',
+    laborMin: 18,
+    laborMax: 32,
+    laborRec: 25,
+    withMatMin: 25,
+    withMatMax: 42,
+    withMatRec: 32,
+    note: 'Wraz z docinaniem narożników i akrylowaniem przy ścianie.',
+  },
+  {
+    id: 'elektryka',
+    keywords: ['elektryka', 'punkt', 'gniazdko', 'wlacznik', 'włącznik', 'przewod', 'przewód', 'instalacja'],
+    name: 'Wykonanie punktu elektrycznego (bruzdowanie + przewód + puszka)',
+    unit: 'szt.',
+    laborMin: 85,
+    laborMax: 145,
+    laborRec: 110,
+    withMatMin: 130,
+    withMatMax: 210,
+    withMatRec: 165,
+    note: 'W żelbecie dolicz +25–35 zł/pkt. Biały montaż (osprzęt) ok. 20–30 zł/szt.',
+  },
+  {
+    id: 'hydraulika',
+    keywords: ['hydraulika', 'woda', 'kanalizacja', 'rury', 'punkt', 'grzejnik', 'odplyw'],
+    name: 'Punkt wodno-kanalizacyjny (podejście PEX/PP + odpływ)',
+    unit: 'szt.',
+    laborMin: 220,
+    laborMax: 380,
+    laborRec: 290,
+    withMatMin: 320,
+    withMatMax: 520,
+    withMatRec: 410,
+    note: 'Stelaż podtynkowy WC osobno ok. 350–500 zł/szt. (robocizna).',
+  },
+  {
+    id: 'tynki',
+    keywords: ['tynk', 'tynki', 'maszynowy', 'gipsowy', 'cementowo', 'wapienny'],
+    name: 'Tynki maszynowe gipsowe lub cementowo-wapienne',
+    unit: 'm²',
+    laborMin: 32,
+    laborMax: 50,
+    laborRec: 40,
+    withMatMin: 58,
+    withMatMax: 85,
+    withMatRec: 70,
+    note: 'Cena z narożnikami i zabezpieczeniem okien.',
+  },
+  {
+    id: 'elewacja',
+    keywords: ['elewacja', 'ocieplenie', 'styropian', 'fasada', 'klej', 'siatka'],
+    name: 'Ocieplenie budynku styropianem (klej + siatka + tynk)',
+    unit: 'm²',
+    laborMin: 95,
+    laborMax: 150,
+    laborRec: 120,
+    withMatMin: 185,
+    withMatMax: 270,
+    withMatRec: 225,
+    note: 'Bez kosztu wynajmu rusztowania, jeśli budynek wymaga powyżej 1 kondygnacji.',
+  },
+  {
+    id: 'kostka',
+    keywords: ['kostka', 'bruk', 'brukowa', 'podjazd', 'chodnik', 'krawężnik'],
+    name: 'Układanie kostki brukowej (z korytowaniem i podbudową)',
+    unit: 'm²',
+    laborMin: 85,
+    laborMax: 140,
+    laborRec: 110,
+    withMatMin: 190,
+    withMatMax: 290,
+    withMatRec: 235,
+    note: 'Krawężniki i obrzeża liczone osobno ok. 35–55 zł/mb.',
+  },
+  {
+    id: 'rozbiorka',
+    keywords: ['wyburzenie', 'rozbiorka', 'rozbiórka', 'skuwanie', 'gruz', 'demontaz', 'demontaż'],
+    name: 'Skuwanie starych płytek / tynków z wyniesieniem gruzu',
+    unit: 'm²',
+    laborMin: 35,
+    laborMax: 65,
+    laborRec: 48,
+    withMatMin: 45,
+    withMatMax: 80,
+    withMatRec: 60,
+    note: 'Kontener na gruz dolicz w kosztach dodatkowych zlecenia.',
+  },
+];
+
+// ==========================================
 // TYPY DANYCH
 // ==========================================
 type PaymentStatus = 'unpaid' | 'deposit' | 'paid' | 'overdue';
 type JobStatus = 'in_progress' | 'completed';
+
+interface QuoteLineItem {
+  id: string;
+  name: string;
+  unit: WorkUnit;
+  quantity: string;
+  unitPrice: string;
+  includesMaterial: boolean;
+}
 
 interface Job {
   id: string;
@@ -66,6 +279,12 @@ const getOverdueDays = (dueDate: string): number => {
   return diff > 0 ? diff : 0;
 };
 
+const normalizePL = (txt: string) =>
+  txt
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
 // ==========================================
 // GŁÓWNA APLIKACJA ZLEVO
 // ==========================================
@@ -95,16 +314,30 @@ export default function App() {
   const [expCategory, setExpCategory] = useState('Materiały');
   const [expenseError, setExpenseError] = useState('');
 
-  // Kalkulator wyceny
+  // ==========================================
+  // STAN KALKULATORA WYCENY (POZYCJE + ASYSTENT RYNKOWY)
+  // ==========================================
   const [qTitle, setQTitle] = useState('');
   const [qClient, setQClient] = useState('');
-  const [qHours, setQHours] = useState('10');
-  const [qRate, setQRate] = useState('120');
-  const [qMaterials, setQMaterials] = useState('1500');
-  const [qExtra, setQExtra] = useState('0');
+  const [marketSearch, setMarketSearch] = useState('');
+  const [rateType, setRateType] = useState<'labor' | 'with_mat'>('labor');
+
+  const [quoteItems, setQuoteItems] = useState<QuoteLineItem[]>([
+    {
+      id: 'item-1',
+      name: 'Zabudowa z płyt G-K (ścianka działowa)',
+      unit: 'm²',
+      quantity: '30',
+      unitPrice: '85',
+      includesMaterial: false,
+    },
+  ]);
+
+  const [qMaterials, setQMaterials] = useState('0');
   const [qTravel, setQTravel] = useState('150');
-  const [qMargin, setQMargin] = useState('25');
-  const [qVat, setQVat] = useState<'23' | '8' | '0'>('23');
+  const [qExtra, setQExtra] = useState('0');
+  const [qMargin, setQMargin] = useState('0');
+  const [qVat, setQVat] = useState<'8' | '23' | '0'>('8');
   const [qDueDate, setQDueDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 14);
@@ -122,9 +355,7 @@ export default function App() {
     supabase.auth
       .getSession()
       .then(({ data: { session }, error }) => {
-        if (error) {
-          setAuthError(error.message);
-        }
+        if (error) setAuthError(error.message);
         setSession(session);
         setAuthLoading(false);
       })
@@ -142,7 +373,7 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. Pobranie danych z Supabase po zalogowaniu
+  // 2. Pobranie danych z Supabase po zalogowaniu (bez sztucznych zleceń demo)
   useEffect(() => {
     if (session?.user) {
       fetchAllData();
@@ -174,107 +405,9 @@ export default function App() {
       setAppError(`Błąd odczytu wydatków: ${expErr.message}`);
     }
 
-    if (jobsData) {
-      if (jobsData.length === 0) {
-        await seedDemoData(session.user.id);
-      } else {
-        setJobs(jobsData);
-        setExpenses(expData || []);
-      }
-    }
+    setJobs(jobsData || []);
+    setExpenses(expData || []);
     setLoadingData(false);
-  };
-
-  // Przykładowe zlecenia dla nowego konta
-  const seedDemoData = async (userId: string) => {
-    const today = new Date();
-    const dPast = new Date(today);
-    dPast.setDate(today.getDate() - 4);
-    const dFuture1 = new Date(today);
-    dFuture1.setDate(today.getDate() + 12);
-    const dDone = new Date(today);
-    dDone.setDate(today.getDate() - 10);
-
-    const demoJobs = [
-      {
-        user_id: userId,
-        title: 'Malowanie i panele — mieszkanie M3',
-        client_name: 'Wspólnota Zielona',
-        labor_hours: 35,
-        hourly_rate: 120,
-        materials_cost: 3370,
-        extra_cost: 200,
-        travel_cost: 150,
-        margin_percent: 25,
-        price_net: 9800,
-        price_gross: 10584,
-        payment_status: 'deposit',
-        deposit_paid: 4000,
-        due_date: dFuture1.toISOString().split('T')[0],
-        job_status: 'in_progress',
-      },
-      {
-        user_id: userId,
-        title: 'Wymiana instalacji elektrycznej — lokal gastronomiczny',
-        client_name: 'Bar Mazzo sp. z o.o.',
-        labor_hours: 45,
-        hourly_rate: 140,
-        materials_cost: 5100,
-        extra_cost: 300,
-        travel_cost: 100,
-        margin_percent: 20,
-        price_net: 14200,
-        price_gross: 17466,
-        payment_status: 'overdue',
-        deposit_paid: 0,
-        due_date: dPast.toISOString().split('T')[0],
-        job_status: 'in_progress',
-      },
-      {
-        user_id: userId,
-        title: 'Remont łazienki — ul. Polna 14',
-        client_name: 'Kowalski Anna',
-        labor_hours: 60,
-        hourly_rate: 130,
-        materials_cost: 6800,
-        extra_cost: 400,
-        travel_cost: 200,
-        margin_percent: 22,
-        price_net: 18750,
-        price_gross: 20250,
-        payment_status: 'paid',
-        deposit_paid: 18750,
-        due_date: dDone.toISOString().split('T')[0],
-        job_status: 'completed',
-      },
-    ];
-
-    const { data: insertedJobs, error: insErr } = await supabase.from('jobs').insert(demoJobs).select();
-    if (insErr) {
-      setAppError(`Nie udało się dodać przykładowych zleceń: ${insErr.message}`);
-      return;
-    }
-
-    if (insertedJobs && insertedJobs.length >= 2) {
-      const demoExpenses = [
-        {
-          job_id: insertedJobs[0].id,
-          user_id: userId,
-          description: 'Farby, grunt i panele podłogowe',
-          amount: 3370,
-          category: 'Materiały',
-        },
-        {
-          job_id: insertedJobs[1].id,
-          user_id: userId,
-          description: 'Przewody YDYp, rozdzielnica i bezpieczniki',
-          amount: 5500,
-          category: 'Materiały',
-        },
-      ];
-      await supabase.from('expenses').insert(demoExpenses);
-    }
-    await fetchAllData();
   };
 
   // Logowanie / Rejestracja
@@ -290,30 +423,106 @@ export default function App() {
         ? await supabase.auth.signInWithPassword({ email, password })
         : await supabase.auth.signUp({ email, password });
 
-    if (error) {
-      setAuthError(error.message);
+    if (error) setAuthError(error.message);
+  };
+
+  // Filtrowanie podpowiedzi stawek rynkowych
+  const matchingMarketRates = useMemo(() => {
+    const q = normalizePL(marketSearch.trim());
+    if (!q) return MARKET_RATES_2026.slice(0, 4);
+    return MARKET_RATES_2026.filter(
+      (item) =>
+        normalizePL(item.name).includes(q) ||
+        item.keywords.some((kw) => normalizePL(kw).includes(q) || q.includes(normalizePL(kw)))
+    );
+  }, [marketSearch]);
+
+  // Dodanie pozycji z rekomendacji rynkowej
+  const handleApplyMarketRate = (rateItem: MarketRateItem) => {
+    const chosenPrice = rateType === 'labor' ? rateItem.laborRec : rateItem.withMatRec;
+    const newItem: QuoteLineItem = {
+      id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: rateItem.name,
+      unit: rateItem.unit,
+      quantity: '20',
+      unitPrice: String(chosenPrice),
+      includesMaterial: rateType === 'with_mat',
+    };
+
+    // Jeśli jedyna pozycja jest jeszcze nietknięta/pusta, podmień ją, w przeciwnym razie dopisz kolejną
+    if (quoteItems.length === 1 && !quoteItems[0].name.trim()) {
+      setQuoteItems([newItem]);
+    } else {
+      setQuoteItems([...quoteItems, newItem]);
     }
+
+    if (!qTitle.trim()) {
+      setQTitle(rateItem.name.split('(')[0].trim());
+    }
+  };
+
+  const handleAddEmptyItem = () => {
+    setQuoteItems([
+      ...quoteItems,
+      {
+        id: `item-${Date.now()}`,
+        name: '',
+        unit: 'm²',
+        quantity: '10',
+        unitPrice: '50',
+        includesMaterial: false,
+      },
+    ]);
+  };
+
+  const handleUpdateQuoteItem = (id: string, patch: Partial<QuoteLineItem>) => {
+    setQuoteItems(quoteItems.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  };
+
+  const handleRemoveQuoteItem = (id: string) => {
+    if (quoteItems.length <= 1) return;
+    setQuoteItems(quoteItems.filter((it) => it.id !== id));
   };
 
   // Obliczenia kalkulatora wyceny
   const quoteCalc = useMemo(() => {
-    const hours = parseFloat(qHours) || 0;
-    const rate = parseFloat(qRate) || 0;
-    const mat = parseFloat(qMaterials) || 0;
-    const extra = parseFloat(qExtra) || 0;
-    const travel = parseFloat(qTravel) || 0;
+    const itemsTotal = quoteItems.reduce((sum, it) => {
+      const qty = parseFloat(it.quantity) || 0;
+      const price = parseFloat(it.unitPrice) || 0;
+      return sum + qty * price;
+    }, 0);
+
+    const totalQuantity = quoteItems.reduce((sum, it) => sum + (parseFloat(it.quantity) || 0), 0);
+    const matCost = parseFloat(qMaterials) || 0;
+    const travelCost = parseFloat(qTravel) || 0;
+    const extraCost = parseFloat(qExtra) || 0;
     const margin = parseFloat(qMargin) || 0;
     const vat = parseFloat(qVat) || 0;
 
-    const baseCost = hours * rate + mat + extra + travel;
-    const priceNet = Math.round(baseCost * (1 + margin / 100));
+    // Koszty własne wykonawcy (materiały kupowane przez Ciebie + paliwo + pomocnik/sprzęt)
+    const ownCosts = matCost + travelCost + extraCost;
+
+    // Wartość pozycji + ewentualne materiały doliczane klientowi + narzut %
+    const subtotalBeforeMargin = itemsTotal + matCost + travelCost + extraCost;
+    const priceNet = Math.round(subtotalBeforeMargin * (1 + margin / 100));
     const priceGross = Math.round(priceNet * (1 + vat / 100));
-    const estimatedProfit = priceNet - (mat + extra + travel);
 
-    return { baseCost, priceNet, priceGross, estimatedProfit };
-  }, [qHours, qRate, qMaterials, qExtra, qTravel, qMargin, qVat]);
+    // Czysty zarobek wykonawcy po odjęciu kosztów materiałów, dojazdu i ekstra wydatków
+    const netEarnings = priceNet - ownCosts;
+    const earningsPerUnit = totalQuantity > 0 ? Math.round(netEarnings / totalQuantity) : 0;
 
-  // Zapis nowej wyceny jako zlecenia w Supabase (wywoływany bezpośrednio przez onClick)
+    return {
+      itemsTotal,
+      ownCosts,
+      priceNet,
+      priceGross,
+      netEarnings,
+      earningsPerUnit,
+      totalQuantity,
+    };
+  }, [quoteItems, qMaterials, qTravel, qExtra, qMargin, qVat]);
+
+  // Zapis nowej wyceny jako zlecenia w Supabase
   const handleCreateJobFromQuote = async () => {
     setQuoteError('');
 
@@ -327,14 +536,29 @@ export default function App() {
       return;
     }
 
+    // Zbudowanie krótkiego podsumowania pozycji kosztorysowych do tytułu, żeby nic nie zginęło w bazie
+    const validItems = quoteItems.filter((it) => it.name.trim() && (parseFloat(it.quantity) || 0) > 0);
+    const scopeSummary = validItems
+      .map((it) => `${it.name.trim()} (${it.quantity} ${it.unit} × ${it.unitPrice} zł)`)
+      .join(' + ');
+
+    const fullTitle =
+      scopeSummary && !qTitle.includes('×')
+        ? `${qTitle.trim()} [${scopeSummary}]`
+        : qTitle.trim();
+
+    const firstItem = validItems[0];
+    const firstQty = firstItem ? parseFloat(firstItem.quantity) || 0 : 0;
+    const firstPrice = firstItem ? parseFloat(firstItem.unitPrice) || 0 : 0;
+
     setSavingQuote(true);
 
     const newJob = {
       user_id: session.user.id,
-      title: qTitle.trim(),
+      title: fullTitle,
       client_name: qClient.trim(),
-      labor_hours: parseFloat(qHours) || 0,
-      hourly_rate: parseFloat(qRate) || 0,
+      labor_hours: firstQty,
+      hourly_rate: firstPrice,
       materials_cost: parseFloat(qMaterials) || 0,
       extra_cost: parseFloat(qExtra) || 0,
       travel_cost: parseFloat(qTravel) || 0,
@@ -359,10 +583,10 @@ export default function App() {
         setJobs([data[0], ...jobs]);
         setQTitle('');
         setQClient('');
+        setQMaterials('0');
+        setQExtra('0');
         setQuoteError('');
         setActiveTab('jobs');
-      } else {
-        setQuoteError('Zlecenie mogło nie zostać zwrócone przez bazę. Sprawdź tabelę jobs w Supabase.');
       }
     } catch (err: any) {
       setQuoteError(`Nieoczekiwany błąd zapisu: ${err?.message || 'spróbuj ponownie'}`);
@@ -413,6 +637,19 @@ export default function App() {
       return;
     }
     setExpenses(expenses.filter((ex) => ex.id !== expenseId));
+  };
+
+  // Usunięcie całego zlecenia
+  const handleDeleteJob = async (jobId: string) => {
+    await supabase.from('expenses').delete().eq('job_id', jobId);
+    const { error } = await supabase.from('jobs').delete().eq('id', jobId);
+    if (error) {
+      setAppError(`Błąd usuwania zlecenia: ${error.message}`);
+      return;
+    }
+    setExpenses(expenses.filter((ex) => ex.job_id !== jobId));
+    setJobs(jobs.filter((j) => j.id !== jobId));
+    setSelectedJobId(null);
   };
 
   // Zmiana statusu płatności lub realizacji
@@ -472,7 +709,7 @@ export default function App() {
           </div>
           <div>
             <h1 className="font-bold text-lg tracking-wide">ZLEVO</h1>
-            <p className="text-xs text-slate-400">Wyceny, zlecenia i finanse w jednym miejscu</p>
+            <p className="text-xs text-slate-400">Wyceny, zlecenia i finanse dla fachowców</p>
           </div>
         </header>
 
@@ -550,7 +787,12 @@ export default function App() {
   if (selectedJob) {
     const jobExpenses = expenses.filter((e) => e.job_id === selectedJob.id);
     const totalExpenses = jobExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
-    const netProfit = Number(selectedJob.price_net) - totalExpenses;
+    const plannedCosts =
+      Number(selectedJob.materials_cost || 0) +
+      Number(selectedJob.travel_cost || 0) +
+      Number(selectedJob.extra_cost || 0);
+    const effectiveCosts = totalExpenses > 0 ? totalExpenses : plannedCosts;
+    const netProfit = Number(selectedJob.price_net) - effectiveCosts;
 
     return (
       <div className="min-h-screen bg-slate-100 pb-36">
@@ -572,7 +814,7 @@ export default function App() {
 
         <div className="bg-[#0f172a] text-white px-4 pb-6 pt-1 rounded-b-3xl shadow-sm">
           <p className="text-xs text-slate-400">{selectedJob.client_name}</p>
-          <h2 className="text-lg font-bold mt-0.5 leading-snug">{selectedJob.title}</h2>
+          <h2 className="text-base font-bold mt-0.5 leading-snug">{selectedJob.title}</h2>
           <div className="flex items-center gap-3 mt-3">
             <StatusBadge job={selectedJob} />
             <span className="text-xs text-slate-300">
@@ -583,21 +825,23 @@ export default function App() {
 
         <main className="p-4 space-y-4 max-w-lg mx-auto">
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
-            <h3 className="font-bold text-slate-800 text-sm mb-2">Porównanie</h3>
+            <h3 className="font-bold text-slate-800 text-sm mb-2">Rozliczenie zlecenia</h3>
             <div className="flex justify-between text-sm">
-              <span className="text-slate-500">Cena netto</span>
+              <span className="text-slate-500">Cena dla klienta (netto)</span>
               <span className="font-bold text-slate-900">{formatPLN(selectedJob.price_net)}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-slate-500">Wydatki</span>
-              <span className="font-semibold text-slate-800">{formatPLN(totalExpenses)}</span>
+              <span className="text-slate-500">Cena brutto</span>
+              <span className="font-semibold text-slate-700">{formatPLN(selectedJob.price_gross)}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-slate-500">Wpłaty (zaliczki)</span>
-              <span className="font-semibold text-slate-800">{formatPLN(selectedJob.deposit_paid || 0)}</span>
+              <span className="text-slate-500">
+                {totalExpenses > 0 ? 'Wydatki z paragonów' : 'Koszty z wyceny (materiały/dojazd)'}
+              </span>
+              <span className="font-semibold text-slate-800">{formatPLN(effectiveCosts)}</span>
             </div>
             <div className="border-t border-slate-100 pt-2.5 flex justify-between text-base">
-              <span className="font-semibold text-slate-700">Zysk na czysto</span>
+              <span className="font-semibold text-slate-700">Twój zysk na czysto</span>
               <span className={`font-bold ${netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                 {formatPLN(netProfit)}
               </span>
@@ -606,7 +850,7 @@ export default function App() {
 
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-slate-800 text-sm">Wydatki ({jobExpenses.length})</h3>
+              <h3 className="font-bold text-slate-800 text-sm">Wydatki rzeczywiste ({jobExpenses.length})</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -620,7 +864,9 @@ export default function App() {
             </div>
 
             {jobExpenses.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3 text-center">Brak dodanych wydatków dla tego zlecenia.</p>
+              <p className="text-xs text-slate-400 py-3 text-center">
+                Brak wpisanych paragonów — możesz je dodawać w trakcie roboty.
+              </p>
             ) : (
               <div className="divide-y divide-slate-100">
                 {jobExpenses.map((exp) => (
@@ -646,7 +892,7 @@ export default function App() {
           </div>
 
           <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
-            <h3 className="font-bold text-slate-800 text-sm mb-3">Płatność</h3>
+            <h3 className="font-bold text-slate-800 text-sm mb-3">Status płatności</h3>
             <div className="grid grid-cols-3 gap-2">
               {[
                 { key: 'unpaid', label: 'Nieopłacone' },
@@ -701,6 +947,14 @@ export default function App() {
               </button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleDeleteJob(selectedJob.id)}
+            className="w-full py-3 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 font-bold text-xs"
+          >
+            Usuń to zlecenie
+          </button>
         </main>
 
         {showExpenseModal && (
@@ -723,7 +977,7 @@ export default function App() {
                     type="text"
                     value={expDesc}
                     onChange={(e) => setExpDesc(e.target.value)}
-                    placeholder="np. Materiały budowlane"
+                    placeholder="np. Płyty G-K, profile UD/CD, wkręty"
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>
@@ -841,63 +1095,84 @@ export default function App() {
                   setQuoteError('');
                   setActiveTab('quote');
                 }}
-                className="py-3 rounded-xl bg-[#0f172a] text-white font-bold text-xs shadow-sm"
+                className="py-3.5 rounded-xl bg-[#0f172a] text-white font-bold text-xs shadow-sm"
               >
-                + Nowa wycena
+                + Nowa wycena (m² / szt.)
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('jobs')}
-                className="py-3 rounded-xl bg-white text-slate-800 font-bold text-xs border border-slate-200 shadow-sm"
+                className="py-3.5 rounded-xl bg-white text-slate-800 font-bold text-xs border border-slate-200 shadow-sm"
               >
-                + Dodaj wydatek
+                Lista zleceń ({jobs.length})
               </button>
             </div>
 
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h2 className="font-bold text-slate-800 text-sm">Aktywne zlecenia</h2>
+                <h2 className="font-bold text-slate-800 text-sm">Twoje zlecenia</h2>
                 <span className="text-xs text-slate-400">{jobs.length} pozycji</span>
               </div>
 
-              {jobs.slice(0, 4).map((job) => {
-                const jobExp = expenses
-                  .filter((e) => e.job_id === job.id)
-                  .reduce((s, e) => s + Number(e.amount), 0);
-                const profit = Number(job.price_net) - jobExp;
-                const pct = Math.min(100, Math.round((jobExp / Math.max(1, Number(job.price_net))) * 100));
-
-                return (
-                  <div
-                    key={job.id}
-                    onClick={() => setSelectedJobId(job.id)}
-                    className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 active:scale-[0.99] transition cursor-pointer"
+              {jobs.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center space-y-3">
+                  <p className="text-sm font-bold text-slate-800">Brak zapisanych zleceń</p>
+                  <p className="text-xs text-slate-500">
+                    Zrób pierwszą wycenę w zakładce Wycena — podpowiemy średnie stawki rynkowe za m², mb lub szt.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('quote')}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-bold text-slate-900 text-sm leading-snug">{job.title}</h3>
-                        <p className="text-xs text-slate-500 mt-0.5">{job.client_name}</p>
-                      </div>
-                      <StatusBadge job={job} />
-                    </div>
+                    Przejdź do wyceny →
+                  </button>
+                </div>
+              ) : (
+                jobs.slice(0, 5).map((job) => {
+                  const jobExp = expenses
+                    .filter((e) => e.job_id === job.id)
+                    .reduce((s, e) => s + Number(e.amount), 0);
+                  const plannedCosts =
+                    Number(job.materials_cost || 0) +
+                    Number(job.travel_cost || 0) +
+                    Number(job.extra_cost || 0);
+                  const costs = jobExp > 0 ? jobExp : plannedCosts;
+                  const profit = Number(job.price_net) - costs;
+                  const pct = Math.min(100, Math.round((costs / Math.max(1, Number(job.price_net))) * 100));
 
-                    <div className="mt-3">
-                      <div className="flex justify-between text-[11px] text-slate-500 mb-1">
-                        <span>
-                          Wydatki: {formatPLN(jobExp)} z {formatPLN(job.price_net)}
-                        </span>
-                        <span>{pct}% budżetu</span>
+                  return (
+                    <div
+                      key={job.id}
+                      onClick={() => setSelectedJobId(job.id)}
+                      className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 active:scale-[0.99] transition cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-bold text-slate-900 text-sm leading-snug">{job.title}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5">{job.client_name}</p>
+                        </div>
+                        <StatusBadge job={job} />
                       </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+
+                      <div className="mt-3">
+                        <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                          <span>
+                            Koszty: {formatPLN(costs)} z {formatPLN(job.price_net)}
+                          </span>
+                          <span>{pct}% budżetu</span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
+                        <p className="text-xs font-bold text-emerald-700 mt-2">
+                          Zysk na czysto: {formatPLN(profit)}
+                        </p>
                       </div>
-                      <p className="text-xs font-bold text-emerald-700 mt-2">
-                        Zysk na koncie: {formatPLN(profit)}
-                      </p>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </>
         )}
@@ -926,160 +1201,349 @@ export default function App() {
               ))}
             </div>
 
-            <div className="space-y-3">
-              {filteredJobs.map((job) => (
-                <div
-                  key={job.id}
-                  onClick={() => setSelectedJobId(job.id)}
-                  className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 cursor-pointer"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-sm">{job.title}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">{job.client_name}</p>
+            {filteredJobs.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">
+                Brak zleceń w tej zakładce.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredJobs.map((job) => (
+                  <div
+                    key={job.id}
+                    onClick={() => setSelectedJobId(job.id)}
+                    className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-sm">{job.title}</h3>
+                        <p className="text-xs text-slate-500 mt-0.5">{job.client_name}</p>
+                      </div>
+                      <StatusBadge job={job} />
                     </div>
-                    <StatusBadge job={job} />
+                    <div className="flex justify-between items-center mt-3 pt-2.5 border-t border-slate-100 text-xs">
+                      <span className="text-slate-600">
+                        Cena netto: <strong className="text-slate-900">{formatPLN(job.price_net)}</strong>
+                      </span>
+                      <span className="text-slate-400">Termin: {formatDatePL(job.due_date)}</span>
+                    </div>
                   </div>
-                  <div className="flex justify-between items-center mt-3 pt-2.5 border-t border-slate-100 text-xs">
-                    <span className="text-slate-600">
-                      Cena netto: <strong className="text-slate-900">{formatPLN(job.price_net)}</strong>
-                    </span>
-                    <span className="text-slate-400">Termin: {formatDatePL(job.due_date)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </>
         )}
 
         {activeTab === 'quote' && (
           <div className="space-y-4">
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-              <h2 className="font-bold text-slate-900 text-base">Kalkulator wyceny</h2>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nazwa zlecenia</label>
-                <input
-                  type="text"
-                  value={qTitle}
-                  onChange={(e) => {
-                    setQTitle(e.target.value);
-                    if (quoteError) setQuoteError('');
-                  }}
-                  placeholder="np. Montaż klimatyzacji — biuro"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Klient</label>
-                <input
-                  type="text"
-                  value={qClient}
-                  onChange={(e) => {
-                    setQClient(e.target.value);
-                    if (quoteError) setQuoteError('');
-                  }}
-                  placeholder="np. Jan Kowalski / Firma ABC"
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            {/* BLOK 1: PODPOWIEDŹ STAWEK RYNKOWYCH 2026 */}
+            <div className="bg-[#0f172a] text-white rounded-2xl p-4 shadow-sm space-y-3">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Robocizna (godz.)</label>
-                  <input
-                    type="number"
-                    value={qHours}
-                    onChange={(e) => setQHours(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-400">
+                    Baza stawek rynkowych 2026
+                  </span>
+                  <h2 className="font-bold text-sm mt-0.5">Sprawdź średnią cenę rynkową</h2>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Stawka (zł/h)</label>
-                  <input
-                    type="number"
-                    value={qRate}
-                    onChange={(e) => setQRate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Materiały (zł)</label>
-                  <input
-                    type="number"
-                    value={qMaterials}
-                    onChange={(e) => setQMaterials(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Dojazd (zł)</label>
-                  <input
-                    type="number"
-                    value={qTravel}
-                    onChange={(e) => setQTravel(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Inne (zł)</label>
-                  <input
-                    type="number"
-                    value={qExtra}
-                    onChange={(e) => setQExtra(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Marża (%)</label>
-                  <input
-                    type="number"
-                    value={qMargin}
-                    onChange={(e) => setQMargin(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Stawka VAT</label>
-                  <select
-                    value={qVat}
-                    onChange={(e) => setQVat(e.target.value as any)}
-                    className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                <div className="flex rounded-lg bg-slate-800 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setRateType('labor')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      rateType === 'labor' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'
+                    }`}
                   >
-                    <option value="23">23%</option>
-                    <option value="8">8%</option>
-                    <option value="0">0% / zw.</option>
-                  </select>
+                    Robocizna
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRateType('with_mat')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      rateType === 'with_mat' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300'
+                    }`}
+                  >
+                    Z materiałem
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={marketSearch}
+                onChange={(e) => setMarketSearch(e.target.value)}
+                placeholder="Wpisz robotę: np. karton gips, gładź, płytki, malowanie, panele..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-white placeholder-slate-400 text-xs focus:outline-none focus:border-emerald-400"
+              />
+
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                {matchingMarketRates.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">
+                    Brak gotowej pozycji dla tej frazy — wpisz stawkę ręcznie poniżej w kosztorysie.
+                  </p>
+                ) : (
+                  matchingMarketRates.map((item) => {
+                    const min = rateType === 'labor' ? item.laborMin : item.withMatMin;
+                    const max = rateType === 'labor' ? item.laborMax : item.withMatMax;
+                    const rec = rateType === 'labor' ? item.laborRec : item.withMatRec;
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <p className="text-xs font-bold text-white leading-snug">{item.name}</p>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                            <span className="text-slate-300">
+                              Rynek: <strong>{min}–{max} zł/{item.unit}</strong>
+                            </span>
+                            <span className="text-emerald-400 font-bold">
+                              Rekomendacja: {rec} zł/{item.unit}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-400 leading-tight">{item.note}</p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleApplyMarketRate(item)}
+                          className="shrink-0 px-3 py-2 rounded-xl bg-emerald-500 active:bg-emerald-600 text-slate-950 font-bold text-xs"
+                        >
+                          + Wstaw
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {/* BLOK 2: DANE ZLECENIA I POZYCJE KOSZTORYSOWE */}
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+              <h3 className="font-bold text-slate-900 text-sm">Dane zlecenia</h3>
+              <div className="grid grid-cols-1 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nazwa zlecenia</label>
+                  <input
+                    type="text"
+                    value={qTitle}
+                    onChange={(e) => {
+                      setQTitle(e.target.value);
+                      if (quoteError) setQuoteError('');
+                    }}
+                    placeholder="np. Zabudowa poddasza G-K + gładź"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Termin płatności</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Klient</label>
                   <input
-                    type="date"
-                    value={qDueDate}
-                    onChange={(e) => setQDueDate(e.target.value)}
-                    className="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs"
+                    type="text"
+                    value={qClient}
+                    onChange={(e) => {
+                      setQClient(e.target.value);
+                      if (quoteError) setQuoteError('');
+                    }}
+                    placeholder="np. Marek Nowak / ul. Lipowa"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
                   />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-900 text-sm">Pozycje robót ({quoteItems.length})</h3>
+                  <button
+                    type="button"
+                    onClick={handleAddEmptyItem}
+                    className="px-3 py-1.5 rounded-full bg-slate-100 text-slate-800 font-bold text-xs border border-slate-200"
+                  >
+                    + Dodaj pozycję
+                  </button>
+                </div>
+
+                {quoteItems.map((item, idx) => {
+                  const rowSum = (parseFloat(item.quantity) || 0) * (parseFloat(item.unitPrice) || 0);
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-slate-500">Pozycja #{idx + 1}</span>
+                        {quoteItems.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveQuoteItem(item.id)}
+                            className="text-xs font-semibold text-rose-600"
+                          >
+                            Usuń
+                          </button>
+                        )}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={item.name}
+                        onChange={(e) => handleUpdateQuoteItem(item.id, { name: e.target.value })}
+                        placeholder="Nazwa roboty (np. Ścianka G-K)"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-sm"
+                      />
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Ilość</label>
+                          <input
+                            type="number"
+                            value={item.quantity}
+                            onChange={(e) => handleUpdateQuoteItem(item.id, { quantity: e.target.value })}
+                            className="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Jednostka</label>
+                          <select
+                            value={item.unit}
+                            onChange={(e) =>
+                              handleUpdateQuoteItem(item.id, { unit: e.target.value as WorkUnit })
+                            }
+                            className="w-full px-2 py-2 rounded-lg bg-white border border-slate-300 text-sm"
+                          >
+                            <option value="m²">m²</option>
+                            <option value="mb">mb</option>
+                            <option value="szt.">szt.</option>
+                            <option value="godz.">godz.</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            Stawka (zł/{item.unit})
+                          </label>
+                          <input
+                            type="number"
+                            value={item.unitPrice}
+                            onChange={(e) => handleUpdateQuoteItem(item.id, { unitPrice: e.target.value })}
+                            className="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-sm font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-between items-center text-xs pt-1">
+                        <span className="text-slate-500">
+                          {item.includesMaterial ? 'Stawka z materiałem' : 'Sama robocizna'}
+                        </span>
+                        <span className="font-bold text-slate-900">Wartość: {formatPLN(rowSum)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* BLOK 3: DODATKOWE KOSZTY I VAT */}
+              <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <h3 className="font-bold text-slate-900 text-sm">Materiały, dojazd i rozliczenie</h3>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Materiały (zł)
+                    </label>
+                    <input
+                      type="number"
+                      value={qMaterials}
+                      onChange={(e) => setQMaterials(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Dojazd (zł)</label>
+                    <input
+                      type="number"
+                      value={qTravel}
+                      onChange={(e) => setQTravel(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Pomocnik/inne
+                    </label>
+                    <input
+                      type="number"
+                      value={qExtra}
+                      onChange={(e) => setQExtra(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Narzut (%)</label>
+                    <input
+                      type="number"
+                      value={qMargin}
+                      onChange={(e) => setQMargin(e.target.value)}
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Stawka VAT</label>
+                    <select
+                      value={qVat}
+                      onChange={(e) => setQVat(e.target.value as any)}
+                      className="w-full px-2 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                    >
+                      <option value="8">8% (mieszkaniówka)</option>
+                      <option value="23">23% (firma)</option>
+                      <option value="0">0% / zw.</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Termin płatności
+                    </label>
+                    <input
+                      type="date"
+                      value={qDueDate}
+                      onChange={(e) => setQDueDate(e.target.value)}
+                      className="w-full px-2 py-2 rounded-xl border border-slate-300 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#0f172a] text-white rounded-2xl p-4 space-y-2">
+            {/* BLOK 4: PODSUMOWANIE ZAROBKU I ZAPIS */}
+            <div className="bg-[#0f172a] text-white rounded-2xl p-4 space-y-2.5">
               <div className="flex justify-between text-xs text-slate-400">
-                <span>Koszt bazowy:</span>
-                <span>{formatPLN(quoteCalc.baseCost)}</span>
+                <span>Wartość robót z pozycji:</span>
+                <span>{formatPLN(quoteCalc.itemsTotal)}</span>
               </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-slate-300">Cena dla klienta (netto):</span>
-                <span className="font-bold text-lg text-emerald-400">{formatPLN(quoteCalc.priceNet)}</span>
+              <div className="flex justify-between text-xs text-slate-400">
+                <span>Koszty własne (materiały / dojazd / pomocnik):</span>
+                <span>{formatPLN(quoteCalc.ownCosts)}</span>
+              </div>
+
+              <div className="border-t border-slate-800 pt-2 flex justify-between items-center">
+                <span className="text-xs text-slate-300">Cena dla klienta (netto):</span>
+                <span className="font-bold text-lg text-white">{formatPLN(quoteCalc.priceNet)}</span>
               </div>
               <div className="flex justify-between text-xs text-slate-300">
                 <span>Cena brutto (z VAT {qVat}%):</span>
                 <span className="font-semibold">{formatPLN(quoteCalc.priceGross)}</span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-700/60 flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-emerald-300">Twój zarobek na czysto</p>
+                  {quoteCalc.totalQuantity > 0 && (
+                    <p className="text-[10px] text-emerald-400/80">
+                      Średnio {formatPLN(quoteCalc.earningsPerUnit)} na 1 jednostkę roboty
+                    </p>
+                  )}
+                </div>
+                <span className="text-lg font-extrabold text-emerald-400">
+                  {formatPLN(quoteCalc.netEarnings)}
+                </span>
               </div>
 
               {quoteError && (
@@ -1092,9 +1556,9 @@ export default function App() {
                 type="button"
                 disabled={savingQuote}
                 onClick={handleCreateJobFromQuote}
-                className="w-full mt-3 py-3.5 rounded-xl bg-emerald-500 active:bg-emerald-600 disabled:opacity-60 text-slate-950 font-bold text-sm"
+                className="w-full mt-2 py-3.5 rounded-xl bg-emerald-500 active:bg-emerald-600 disabled:opacity-60 text-slate-950 font-bold text-sm"
               >
-                {savingQuote ? 'Zapisywanie w bazie...' : 'Zapisz jako nowe zlecenie'}
+                {savingQuote ? 'Zapisywanie zlecenia...' : 'Zapisz wycenę jako zlecenie'}
               </button>
             </div>
           </div>
@@ -1103,46 +1567,52 @@ export default function App() {
         {activeTab === 'payments' && (
           <div className="space-y-3">
             <h2 className="font-bold text-slate-800 text-sm">Oczekujące płatności ({unpaidJobs.length})</h2>
-            {unpaidJobs.map((job) => {
-              const overdue = getOverdueDays(job.due_date);
-              const toPay = Math.max(0, Number(job.price_net) - Number(job.deposit_paid || 0));
+            {unpaidJobs.length === 0 ? (
+              <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center text-xs text-slate-500">
+                Wszystkie zlecenia są opłacone lub nie masz jeszcze nieopłaconych zleceń.
+              </div>
+            ) : (
+              unpaidJobs.map((job) => {
+                const overdue = getOverdueDays(job.due_date);
+                const toPay = Math.max(0, Number(job.price_net) - Number(job.deposit_paid || 0));
 
-              return (
-                <div
-                  key={job.id}
-                  className={`rounded-2xl p-4 border shadow-sm space-y-3 ${
-                    overdue > 0 || job.payment_status === 'overdue'
-                      ? 'bg-rose-50/70 border-rose-200'
-                      : 'bg-white border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-sm">{job.title}</h3>
-                      <p className="text-xs text-slate-500">{job.client_name}</p>
-                    </div>
-                    <StatusBadge job={job} />
-                  </div>
-
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="text-slate-600">
-                      Do zapłaty: <strong className="text-slate-900 text-sm">{formatPLN(toPay)}</strong>
-                    </span>
-                    {overdue > 0 && (
-                      <span className="font-bold text-rose-600">{overdue} dni po terminie</span>
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setReminderJob(job)}
-                    className="w-full py-2.5 rounded-xl bg-[#0f172a] text-white font-bold text-xs"
+                return (
+                  <div
+                    key={job.id}
+                    className={`rounded-2xl p-4 border shadow-sm space-y-3 ${
+                      overdue > 0 || job.payment_status === 'overdue'
+                        ? 'bg-rose-50/70 border-rose-200'
+                        : 'bg-white border-slate-200'
+                    }`}
                   >
-                    Przypomnij o płatności
-                  </button>
-                </div>
-              );
-            })}
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-sm">{job.title}</h3>
+                        <p className="text-xs text-slate-500">{job.client_name}</p>
+                      </div>
+                      <StatusBadge job={job} />
+                    </div>
+
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-600">
+                        Do zapłaty: <strong className="text-slate-900 text-sm">{formatPLN(toPay)}</strong>
+                      </span>
+                      {overdue > 0 && (
+                        <span className="font-bold text-rose-600">{overdue} dni po terminie</span>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReminderJob(job)}
+                      className="w-full py-2.5 rounded-xl bg-[#0f172a] text-white font-bold text-xs"
+                    >
+                      Przypomnij o płatności
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
         )}
 
@@ -1186,7 +1656,7 @@ export default function App() {
                 overdue > 0
                   ? `, termin minął ${overdue} dni temu (${formatDatePL(reminderJob.due_date)})`
                   : `, termin płatności: ${formatDatePL(reminderJob.due_date)}`
-              }. Prosimy o przelew na dotychczasowy numer konta. Pozdrawiamy, ZLEVO.`;
+              }. Prosimy o przelew na dotychczasowy numer konta. Pozdrawiamy.`;
 
               return (
                 <>
